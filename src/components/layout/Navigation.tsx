@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   ShoppingBag,
@@ -318,10 +318,86 @@ function CartBadge() {
   );
 }
 
+// ─── Search Overlay ───────────────────────────────────────────────────────────
+
+function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) setTimeout(() => inputRef.current?.focus(), 50);
+  }, [open]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = inputRef.current?.value.trim();
+    if (q) {
+      router.push(`/search?q=${encodeURIComponent(q)}`);
+      onClose();
+    }
+  }
+
+  return (
+    <>
+      <div
+        aria-hidden
+        onClick={onClose}
+        className={cn(
+          "fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-200",
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none",
+        )}
+      />
+      <div
+        className={cn(
+          "fixed top-0 inset-x-0 z-50 bg-[var(--color-surface)] shadow-card border-b border-[var(--color-border)]",
+          "transition-transform duration-200 ease-out",
+          open ? "translate-y-0" : "-translate-y-full",
+        )}
+      >
+        <Container>
+          <form onSubmit={handleSubmit} className="flex items-center gap-3 h-16">
+            <Search size={20} className="text-[var(--color-muted)] shrink-0" />
+            <input
+              ref={inputRef}
+              name="q"
+              type="search"
+              placeholder="Search for skincare, COSRX, bags, perfume…"
+              className="flex-1 bg-transparent text-[var(--color-foreground)] placeholder:text-[var(--color-muted)] text-base focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="h-9 px-5 rounded-[var(--radius-md)] bg-[var(--color-primary)] text-white text-sm font-medium hover:bg-[var(--color-primary-dark)] transition-colors shrink-0"
+            >
+              Search
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close search"
+              className="rounded-full p-1.5 text-[var(--color-charcoal-600)] hover:bg-[var(--color-ivory-200)] transition-colors shrink-0"
+            >
+              <X size={20} />
+            </button>
+          </form>
+        </Container>
+      </div>
+    </>
+  );
+}
+
 // ─── Main Navigation ──────────────────────────────────────────────────────────
 
 export function Navigation() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -360,13 +436,13 @@ export function Navigation() {
 
             {/* Icon actions */}
             <div className="flex items-center gap-1">
-              <Link
-                href="/search"
+              <button
+                onClick={() => setSearchOpen(true)}
                 aria-label="Search"
                 className="rounded-full p-2 text-[var(--color-charcoal-700)] hover:bg-[var(--color-ivory-200)] transition-colors"
               >
                 <Search size={20} />
-              </Link>
+              </button>
 
               <Link
                 href="/account"
@@ -390,6 +466,7 @@ export function Navigation() {
       </div>
 
       <MobileDrawer open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
     </header>
   );
 }
